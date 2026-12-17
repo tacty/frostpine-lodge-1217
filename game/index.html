@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frostpine Lodge — Spot the Difference</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(1200px 700px at 50% -10%, #2c3a7a 0%, #141c42 55%, #0a0f2c 100%);
+    color: #eef2ff; min-height: 100vh; overflow-x: hidden;
+  }
+  #snowfall { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+  #app { position: relative; z-index: 2; max-width: 1220px; margin: 0 auto; padding: 14px 18px 10px; }
+  header { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .brand h1 {
+    font-family: Georgia, "Times New Roman", serif; font-size: 30px; letter-spacing: 1px;
+    color: #fff; text-shadow: 0 2px 14px rgba(120,170,255,.55);
+  }
+  .brand h1 .accent { color: #ffd98a; }
+  .brand p { font-size: 12.5px; color: #aebdf0; letter-spacing: 2.4px; text-transform: uppercase; margin-top: 1px; }
+  .hud { display: flex; gap: 10px; margin-left: auto; flex-wrap: wrap; }
+  .stat {
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18);
+    border-radius: 12px; padding: 6px 14px; text-align: center; min-width: 92px;
+    backdrop-filter: blur(4px);
+  }
+  .stat .label { font-size: 10px; letter-spacing: 2px; color: #aebdf0; text-transform: uppercase; }
+  .stat .value { font-size: 24px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .stat.remaining .value { color: #ffd98a; }
+  .stat .value .dim { color: #8fa2dd; font-size: 17px; font-weight: 600; }
+  #missesValue .miss { color: #ff6b6b; }
+  #missesValue .clean { color: #5ad08a; font-size: 19px; }
+  #timerWrap { margin: 12px 0 10px; display: flex; align-items: center; gap: 12px; }
+  #timerTrack { flex: 1; height: 14px; border-radius: 8px; background: rgba(255,255,255,.12);
+    border: 1px solid rgba(255,255,255,.2); overflow: hidden; }
+  #timerFill { height: 100%; width: 100%; border-radius: 8px;
+    background: linear-gradient(90deg, #5ad08a, #ffc94d); transition: width .25s linear; }
+  #timerFill.low { background: linear-gradient(90deg, #ff6b6b, #ff9a5a); }
+  #timerText { font-size: 19px; font-weight: 800; min-width: 86px; font-variant-numeric: tabular-nums; }
+  #timerText small { display: block; font-size: 9.5px; letter-spacing: 2px; color: #aebdf0; font-weight: 600; }
+  button {
+    font: inherit; cursor: pointer; border: 1px solid rgba(255,255,255,.28);
+    background: rgba(255,255,255,.1); color: #fff; border-radius: 11px;
+    padding: 9px 16px; font-weight: 700; font-size: 14.5px; transition: background .15s, transform .1s;
+  }
+  button:hover { background: rgba(255,255,255,.2); }
+  button:active { transform: scale(.97); }
+  button:disabled { opacity: .42; cursor: default; }
+  #hintBtn { background: linear-gradient(180deg, #ffcf6e, #f0a63c); color: #4a2c00; border-color: #ffe2a8; }
+  #hintBtn:hover { background: linear-gradient(180deg, #ffd98a, #f5b452); }
+  #boards { display: flex; gap: 16px; justify-content: center; }
+  .board { flex: 1; max-width: 584px; }
+  .board .caption {
+    display: flex; justify-content: space-between; font-size: 11.5px; letter-spacing: 2.2px;
+    text-transform: uppercase; color: #aebdf0; padding: 0 4px 6px;
+  }
+  .board .caption b { color: #fff; }
+  .frame {
+    position: relative; border-radius: 16px; padding: 7px;
+    background: linear-gradient(160deg, #8a6238, #5d3d20 55%, #7a5230);
+    box-shadow: 0 18px 44px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,225,180,.5);
+  }
+  .frame canvas { display: block; width: 100%; height: auto; border-radius: 10px; cursor: crosshair; }
+  .frame.shake { animation: shake .32s; }
+  @keyframes shake { 25% { transform: translateX(-6px); } 55% { transform: translateX(5px); } 80% { transform: translateX(-3px); } }
+  #foundStrip { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; min-height: 34px; }
+  #foundStrip .stripLabel { font-size: 11px; letter-spacing: 2px; color: #aebdf0; text-transform: uppercase; }
+  .chip {
+    font-size: 12.5px; font-weight: 700; padding: 5px 11px; border-radius: 999px;
+    background: rgba(90,208,138,.18); border: 1px solid rgba(90,208,138,.55); color: #b9f4d2;
+  }
+  .chip.hiddenChip { background: rgba(255,255,255,.07); border: 1px dashed rgba(255,255,255,.35); color: #c6d2f5; }
+  #message { text-align: center; font-size: 16.5px; font-weight: 700; min-height: 24px; margin-top: 4px; color: #ffd98a; }
+  footer { text-align: center; color: #8fa2dd; font-size: 12.5px; padding: 6px 0 4px; }
+  footer b { color: #dbe5ff; }
+  .overlay {
+    position: fixed; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center;
+    background: rgba(6,10,32,.66); backdrop-filter: blur(3px);
+  }
+  .overlay.show { display: flex; }
+  .card {
+    width: min(620px, 92vw); text-align: center; border-radius: 22px; padding: 36px 42px 30px;
+    background: linear-gradient(170deg, rgba(44,58,122,.96), rgba(18,26,64,.97));
+    border: 1px solid rgba(255,255,255,.25); box-shadow: 0 30px 80px rgba(0,0,0,.6);
+  }
+  .card .kicker { letter-spacing: 4px; font-size: 11.5px; color: #ffd98a; text-transform: uppercase; font-weight: 800; }
+  .card h2 { font-family: Georgia, serif; font-size: 46px; margin: 8px 0 4px; }
+  .card h2 .accent { color: #ffd98a; }
+  .card p { color: #c6d2f5; font-size: 15.5px; line-height: 1.55; margin: 10px auto; max-width: 480px; }
+  .card .rules { display: flex; gap: 10px; justify-content: center; margin: 18px 0 6px; flex-wrap: wrap; }
+  .card .rule { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18);
+    border-radius: 13px; padding: 10px 14px; font-size: 13px; color: #dbe5ff; max-width: 168px; }
+  .card .rule b { display: block; font-size: 19px; color: #fff; margin-bottom: 2px; }
+  .card .bigBtn {
+    margin-top: 20px; font-size: 19px; padding: 14px 42px; border-radius: 14px;
+    background: linear-gradient(180deg, #ffcf6e, #f0a63c); color: #4a2c00; border-color: #ffe2a8;
+    box-shadow: 0 10px 26px rgba(240,166,60,.4);
+  }
+  .card .scoreLine { font-size: 20px; color: #fff; font-weight: 800; margin-top: 6px; }
+  .stars { font-size: 40px; letter-spacing: 8px; color: #ffd23e; text-shadow: 0 3px 16px rgba(255,210,62,.55); }
+  .stars .off { color: rgba(255,255,255,.22); text-shadow: none; }
+</style>
+</head>
+<body>
+<canvas id="snowfall"></canvas>
+<div id="app">
+  <header>
+    <div class="brand">
+      <h1>FROSTPINE <span class="accent">LODGE</span></h1>
+      <p>Spot the difference</p>
+    </div>
+    <div class="hud">
+      <div class="stat"><div class="label" id="levelLabel">Level 1 · Cabin Dusk</div><div class="value" id="foundValue">0<span class="dim"> / 6</span></div></div>
+      <div class="stat remaining"><div class="label">Still hidden</div><div class="value" id="remainValue">6</div></div>
+      <div class="stat"><div class="label">Score</div><div class="value" id="scoreValue">0</div></div>
+      <div class="stat"><div class="label">Streak</div><div class="value" id="streakValue">×0</div></div>
+      <div class="stat"><div class="label">Misses</div><div class="value" id="missesValue"><span class="clean">none</span></div></div>
+    </div>
+  </header>
+  <div id="timerWrap">
+    <div id="timerText"><small>TIME LEFT</small><span id="clockValue">2:30</span></div>
+    <div id="timerTrack"><div id="timerFill"></div></div>
+    <button id="hintBtn" type="button">Hint · 3 left</button>
+    <button id="pauseBtn" type="button">Pause</button>
+    <button id="restartBtn" type="button">Restart</button>
+    <button id="muteBtn" type="button">Sound on</button>
+  </div>
+  <div id="boards">
+    <div class="board">
+      <div class="caption"><b>Original</b><span>click a difference</span></div>
+      <div class="frame" id="frameLeft"><canvas id="canvasLeft" width="560" height="520"></canvas></div>
+    </div>
+    <div class="board">
+      <div class="caption"><b>The twin</b><span>something changed…</span></div>
+      <div class="frame" id="frameRight"><canvas id="canvasRight" width="560" height="520"></canvas></div>
+    </div>
+  </div>
+  <div id="foundStrip"><span class="stripLabel">Found</span></div>
+  <div id="message"></div>
+  <footer>Click a difference in <b>either picture</b> — a ring marks it in both · wrong clicks cost <b>5 seconds</b> ·
+    <b>H</b> hint · <b>P</b> pause · <b>R</b> restart · arrow keys + <b>Enter</b> play by keyboard</footer>
+</div>
+
+<div class="overlay" id="titleOverlay">
+  <div class="card">
+    <div class="kicker">A winter spot-the-difference</div>
+    <h2>FROSTPINE <span class="accent">LODGE</span></h2>
+    <p>Two pictures of the lodge hang side by side — but the right-hand one is not quite a twin.
+       The moon thins, the owl vanishes, the snowman's scarf changes colour…</p>
+    <div class="rules">
+      <div class="rule"><b>3 levels</b>Cabin Dusk, First Light, Aurora Night</div>
+      <div class="rule"><b>6–10 changes</b>hidden in every pair of pictures</div>
+      <div class="rule"><b>Beat the clock</b>misses cost 5 seconds, streaks pay bonus</div>
+    </div>
+    <button class="bigBtn" id="playBtn" type="button">Start Level 1</button>
+    <p style="font-size:12.5px">Mouse or keyboard · hints pulse a golden ring · sound on for sleigh bells</p>
+  </div>
+</div>
+
+<div class="overlay" id="endOverlay">
+  <div class="card">
+    <div class="kicker" id="endKicker">Level complete</div>
+    <div class="stars" id="endStars">★★★</div>
+    <h2 id="endTitle">Every difference found!</h2>
+    <p id="endText"></p>
+    <div class="scoreLine" id="endScore"></div>
+    <button class="bigBtn" id="nextBtn" type="button">Next level</button>
+  </div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
